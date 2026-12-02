@@ -4,93 +4,181 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1E3932">
   <title>Server Dashboard</title>
   <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
   <link rel="stylesheet" href="style/tailwind.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Chart.js 4.4.0 official build (identical to npm package dist/chart.umd.js).
+       integrity = SHA-384 of that file; the browser refuses to run it if the bytes differ. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"
+          integrity="sha384-FcQlsUOd0TJjROrBxhJdUhXTUgNJQxTMcxZe6nHbaEfFL1zjQ+bq/uRoBQxb0KMo"
+          crossorigin="anonymous"></script>
   <style>
+    /* ── Design tokens (design.md) ─────────────────────────────── */
+    :root {
+      --green-starbucks: #006241;   /* headings */
+      --green-accent:    #00754A;   /* CTA, primary data */
+      --green-house:     #1E3932;   /* deep bands */
+      --green-uplift:    #2b5148;   /* decorative */
+      --green-light:     #d4e9e2;   /* pale mint wash */
+      --neutral-warm:    #f2f0eb;   /* page canvas */
+      --ceramic:         #edebe9;   /* zone separators */
+      --white:           #ffffff;
+      --text-black:      rgba(0,0,0,0.87);
+      --text-black-soft: rgba(0,0,0,0.58);
+      --text-white-soft: rgba(255,255,255,0.70);
+      --hairline:        #e7e7e7;
+      --red:             #c82014;   /* error / danger */
+      --yellow:          #fbbc05;   /* warning */
+      --yellow-text:     #9a6b00;   /* warning, darkened for legibility on white */
+      --card-shadow: 0 0 0.5px rgba(0,0,0,0.14), 0 1px 1px rgba(0,0,0,0.24);
+      --nav-shadow:  0 1px 3px rgba(0,0,0,0.1), 0 2px 2px rgba(0,0,0,0.06), 0 0 2px rgba(0,0,0,0.07);
+    }
+
     * { font-family: 'Consolas', 'Monaco', 'Courier New', monospace; }
+    body { background: var(--neutral-warm); color: var(--text-black); letter-spacing: -0.01em; }
+
+    /* Header band (House Green) */
+    .band-header { background: var(--green-house); color: #fff; box-shadow: var(--nav-shadow); }
+    .band-header h1 { font-size: 24px; line-height: 1.5; font-weight: 600; letter-spacing: -0.16px; }
+    .band-header .sub { color: var(--text-white-soft); font-size: 13px; }
+    .update-pill {
+      border: 1px solid rgba(255,255,255,0.3); border-radius: 50px;
+      padding: 7px 16px; font-size: 12px; color: var(--text-white-soft);
+      display: flex; flex-wrap: wrap; gap: 4px 16px;
+    }
+    .update-pill b { color: #fff; font-weight: 600; }
+
+    /* Cards */
+    .card { background: var(--white); border-radius: 12px; box-shadow: var(--card-shadow); }
+    .card-pad { padding: 16px; }
+    .label { font-size: 12px; color: var(--text-black-soft); text-transform: uppercase; letter-spacing: 0.1em; }
+    .meta  { font-size: 12px; color: var(--text-black-soft); }
+    .stat-val { font-size: 24px; line-height: 1.3; font-weight: 600; }
+
+    /* Section headings: weight + colour carry hierarchy */
+    .section-title { font-size: 18px; font-weight: 600; color: var(--green-starbucks); letter-spacing: -0.16px; }
+    .card-title    { font-size: 14px; font-weight: 600; color: var(--text-black); }
+
+    /* Pills */
+    .pill-mint { background: var(--green-light); color: var(--green-starbucks); border-radius: 50px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+    .btn-outline {
+      background: transparent; color: var(--green-accent); border: 1px solid var(--green-accent);
+      border-radius: 50px; padding: 5px 16px; font-size: 13px; font-weight: 600;
+      transition: all 0.2s ease;
+    }
+    .btn-outline:hover  { background: var(--green-accent); color: #fff; }
+    .btn-outline:active { transform: scale(0.95); }
+
+    /* Status colours */
+    .st-ok   { color: var(--green-accent); }
+    .st-warn { color: var(--yellow-text); }
+    .st-bad  { color: var(--red); }
+    .st-info { color: var(--green-starbucks); }
+    .bar-ok   { background: var(--green-accent); }
+    .bar-warn { background: var(--yellow); }
+    .bar-bad  { background: var(--red); }
+
+    /* Progress bars */
+    .track { width: 100%; height: 6px; background: rgba(0,0,0,0.06); border-radius: 50px; overflow: hidden; }
+    .fill  { height: 100%; border-radius: 50px; }
     .bar { transition: width 0.6s ease; }
+
+    /* Docker card */
+    .docker-name { font-size: 15px; font-weight: 600; color: var(--green-starbucks); }
+    .divider { border-top: 1px solid var(--hairline); }
+
+    /* Log table */
+    .log-table th { color: var(--text-black-soft); font-weight: 400; text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; }
+    .log-table tr.row { border-top: 1px solid var(--hairline); }
+    .log-table tr.row:hover { background: rgba(0,0,0,0.03); }
+    .log-table tr.latest { background: rgba(212,233,226,0.45); }
+    .log-table td.muted { color: var(--text-black-soft); }
+
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #111827; }
-    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+    ::-webkit-scrollbar-track { background: var(--ceramic); }
+    ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 50px; }
   </style>
 </head>
-<body class="bg-gray-900 text-gray-100 min-h-screen">
-<div class="max-w-screen-xl mx-auto px-4 py-5 md:px-6">
+<body class="min-h-screen">
 
-  <!-- Header -->
-  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
+<!-- Header band -->
+<header class="band-header mb-6">
+  <div class="max-w-screen-xl mx-auto px-4 py-5 md:px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
     <div>
-      <h1 class="text-xl font-bold text-white tracking-wide">Server Dashboard</h1>
-      <p class="text-xs text-gray-500 mt-0.5">10분 자동 갱신</p>
+      <h1>Server Dashboard</h1>
+      <p class="sub">10분 자동 갱신</p>
     </div>
-    <div class="text-xs text-gray-400 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 space-y-0.5">
-      <div>마지막 업데이트: <span id="lastUpdate" class="text-gray-200 font-mono">-</span></div>
-      <div>다음 갱신: <span id="countdown" class="text-green-400 font-mono">-</span></div>
+    <div class="update-pill">
+      <span>데이터 측정 <b id="lastUpdate">-</b></span>
+      <span>마지막 확인 <b id="lastCheck">-</b></span>
+      <span>다음 갱신 <b id="countdown">-</b></span>
     </div>
   </div>
+</header>
+
+<div class="max-w-screen-xl mx-auto px-4 pb-4 md:px-6">
 
   <!-- System Stats Cards -->
-  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
-    <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 text-center">
-      <div class="text-xs text-gray-500 mb-2 uppercase tracking-wider">CPU</div>
-      <div id="cpuVal" class="text-2xl font-bold text-green-400">-</div>
-      <div class="w-full bg-gray-700 rounded-full h-1 mt-2">
-        <div id="cpuBar" class="bg-green-500 h-1 rounded-full bar" style="width:0%"></div>
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+    <div class="card card-pad text-center">
+      <div class="label mb-2">CPU</div>
+      <div id="cpuVal" class="stat-val st-ok">-</div>
+      <div class="track mt-2">
+        <div id="cpuBar" class="fill bar bar-ok" style="width:0%"></div>
       </div>
     </div>
-    <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 text-center">
-      <div class="text-xs text-gray-500 mb-2 uppercase tracking-wider">Temp</div>
-      <div id="tempVal" class="text-2xl font-bold text-green-400">-</div>
-      <div class="text-xs text-gray-600 mt-2">celsius</div>
+    <div class="card card-pad text-center">
+      <div class="label mb-2">Temp</div>
+      <div id="tempVal" class="stat-val st-ok">-</div>
+      <div class="meta mt-2">celsius</div>
     </div>
-    <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 text-center">
-      <div class="text-xs text-gray-500 mb-2 uppercase tracking-wider">Memory</div>
-      <div id="memVal" class="text-2xl font-bold text-yellow-400">-</div>
-      <div id="memDetail" class="text-xs text-gray-600 mt-1">-</div>
-      <div class="w-full bg-gray-700 rounded-full h-1 mt-1">
-        <div id="memBar" class="bg-yellow-500 h-1 rounded-full bar" style="width:0%"></div>
+    <div class="card card-pad text-center">
+      <div class="label mb-2">Memory</div>
+      <div id="memVal" class="stat-val st-ok">-</div>
+      <div id="memDetail" class="meta mt-1">-</div>
+      <div class="track mt-1">
+        <div id="memBar" class="fill bar bar-ok" style="width:0%"></div>
       </div>
     </div>
-    <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 text-center">
-      <div class="text-xs text-gray-500 mb-2 uppercase tracking-wider">Disk</div>
-      <div id="diskVal" class="text-2xl font-bold text-green-400">-</div>
-      <div id="diskDetail" class="text-xs text-gray-600 mt-1">-</div>
-      <div class="w-full bg-gray-700 rounded-full h-1 mt-1">
-        <div id="diskBar" class="bg-green-500 h-1 rounded-full bar" style="width:0%"></div>
+    <div class="card card-pad text-center">
+      <div class="label mb-2">Disk</div>
+      <div id="diskVal" class="stat-val st-ok">-</div>
+      <div id="diskDetail" class="meta mt-1">-</div>
+      <div class="track mt-1">
+        <div id="diskBar" class="fill bar bar-ok" style="width:0%"></div>
       </div>
     </div>
-    <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 text-center">
-      <div class="text-xs text-gray-500 mb-2 uppercase tracking-wider">SSD</div>
-      <div id="ssdVal" class="text-2xl font-bold text-green-400">-</div>
-      <div id="ssdDetail" class="text-xs text-gray-600 mt-1">-</div>
-      <div class="w-full bg-gray-700 rounded-full h-1 mt-1">
-        <div id="ssdBar" class="bg-green-500 h-1 rounded-full bar" style="width:0%"></div>
+    <div class="card card-pad text-center">
+      <div class="label mb-2">SSD</div>
+      <div id="ssdVal" class="stat-val st-ok">-</div>
+      <div id="ssdDetail" class="meta mt-1">-</div>
+      <div class="track mt-1">
+        <div id="ssdBar" class="fill bar bar-ok" style="width:0%"></div>
       </div>
     </div>
-    <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 text-center">
-      <div class="text-xs text-gray-500 mb-2 uppercase tracking-wider">Uptime</div>
-      <div id="uptimeVal" class="text-base font-bold text-blue-400 leading-snug">-</div>
-      <div class="text-xs text-gray-600 mt-1">online</div>
+    <div class="card card-pad text-center">
+      <div class="label mb-2">Uptime</div>
+      <div id="uptimeVal" class="text-base font-bold st-info leading-snug">-</div>
+      <div class="meta mt-1">online</div>
     </div>
   </div>
 
   <!-- Charts -->
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
-    <div class="bg-gray-800 border border-gray-700 rounded-xl p-4">
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="card card-pad">
       <div class="flex justify-between items-center mb-3">
-        <h2 class="text-xs text-gray-400 uppercase tracking-wider">CPU Usage History</h2>
-        <span class="text-xs text-amber-400 bg-amber-900 bg-opacity-40 px-2 py-0.5 rounded">24h</span>
+        <h2 class="card-title">CPU Usage History</h2>
+        <span class="pill-mint">24h</span>
       </div>
       <div style="position:relative; height:140px;">
         <canvas id="cpuChart"></canvas>
       </div>
     </div>
-    <div class="bg-gray-800 border border-gray-700 rounded-xl p-4">
+    <div class="card card-pad">
       <div class="flex justify-between items-center mb-3">
-        <h2 class="text-xs text-gray-400 uppercase tracking-wider">Memory Usage History</h2>
-        <span class="text-xs text-blue-400 bg-blue-900 bg-opacity-40 px-2 py-0.5 rounded">24h</span>
+        <h2 class="card-title">Memory Usage History</h2>
+        <span class="pill-mint">24h</span>
       </div>
       <div style="position:relative; height:140px;">
         <canvas id="memChart"></canvas>
@@ -99,36 +187,36 @@
   </div>
 
   <!-- Docker Containers -->
-  <div class="mb-5">
-    <h2 class="text-xs text-gray-400 uppercase tracking-wider mb-3">Docker Containers</h2>
-    <div id="dockerGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
-      <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 text-center text-gray-600 text-sm col-span-full">
+  <div class="mb-6">
+    <h2 class="section-title mb-3">Docker Containers</h2>
+    <div id="dockerGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div class="card card-pad text-center meta col-span-full">
         loading...
       </div>
     </div>
   </div>
 
   <!-- System Log -->
-  <div class="bg-gray-800 border border-gray-700 rounded-xl">
-    <div class="flex justify-between items-center px-4 py-3 cursor-pointer select-none" onclick="toggleLog()">
-      <h2 class="text-xs text-gray-400 uppercase tracking-wider">System Log</h2>
-      <span id="logToggle" class="text-gray-500 text-sm">▼</span>
+  <div class="card mb-6">
+    <div class="flex justify-between items-center px-4 py-3 select-none">
+      <h2 class="section-title">System Log</h2>
+      <button type="button" id="logToggle" class="btn-outline" onclick="toggleLog()">접기</button>
     </div>
-    <div id="logSection" class="border-t border-gray-700">
+    <div id="logSection" class="divider">
       <div class="overflow-x-auto px-4 pb-4 pt-3">
-        <table class="w-full text-xs">
+        <table class="w-full text-xs log-table">
           <thead>
-            <tr class="text-gray-500 border-b border-gray-700">
-              <th class="text-left pb-2 pr-4 font-normal whitespace-nowrap">Date</th>
-              <th class="text-right pb-2 pr-4 font-normal">CPU</th>
-              <th class="text-right pb-2 pr-4 font-normal">Temp</th>
-              <th class="text-right pb-2 pr-4 font-normal">Memory</th>
-              <th class="text-right pb-2 pr-4 font-normal">Disk</th>
-              <th class="text-right pb-2 font-normal">SSD</th>
+            <tr>
+              <th class="text-left pb-2 pr-4 whitespace-nowrap">Date</th>
+              <th class="text-right pb-2 pr-4">CPU</th>
+              <th class="text-right pb-2 pr-4">Temp</th>
+              <th class="text-right pb-2 pr-4">Memory</th>
+              <th class="text-right pb-2 pr-4">Disk</th>
+              <th class="text-right pb-2">SSD</th>
             </tr>
           </thead>
           <tbody id="logBody">
-            <tr><td colspan="6" class="text-center text-gray-600 py-4">loading...</td></tr>
+            <tr><td colspan="6" class="text-center meta py-4">loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -140,8 +228,10 @@
 <script>
   let cpuChart = null;
   let memChart = null;
-  let countdownSec = 600;
-  let countdownInterval = null;
+  var REFRESH_SEC = 600;   // normal refresh interval (matches the 10-min cron)
+  var RETRY_SEC   = 60;    // retry interval after a failed fetch
+  var nextRefreshAt = 0;
+  var isRefreshing  = false;
 
   // ── Parsing ──────────────────────────────────────────────────────────────
 
@@ -194,32 +284,19 @@
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  function statusColor(pct, isTemp) {
-    if (isTemp) {
-      if (pct < 50) return '#4ade80';
-      if (pct < 70) return '#facc15';
-      return '#f87171';
-    }
-    if (pct < 50) return '#4ade80';
-    if (pct < 80) return '#facc15';
-    return '#f87171';
+  function statusLevel(pct, isTemp) {
+    var badAt = isTemp ? 70 : 80;
+    if (pct < 50)     return 'ok';
+    if (pct < badAt)  return 'warn';
+    return 'bad';
   }
 
   function statusTextClass(pct, isTemp) {
-    if (isTemp) {
-      if (pct < 50) return 'text-green-400';
-      if (pct < 70) return 'text-yellow-400';
-      return 'text-red-400';
-    }
-    if (pct < 50) return 'text-green-400';
-    if (pct < 80) return 'text-yellow-400';
-    return 'text-red-400';
+    return 'st-' + statusLevel(pct, isTemp);
   }
 
   function barColorClass(pct) {
-    if (pct < 50) return 'bg-green-500';
-    if (pct < 80) return 'bg-yellow-500';
-    return 'bg-red-500';
+    return 'bar-' + statusLevel(pct, false);
   }
 
   function fmtStartup(raw) {
@@ -248,14 +325,14 @@
     if (!el) return;
     el.innerHTML = html;
     var cls = statusTextClass(pct, isTemp);
-    el.className = 'text-2xl font-bold ' + cls;
+    el.className = 'stat-val ' + cls;
   }
 
   function setBar(id, pct) {
     var el = document.getElementById(id);
     if (!el) return;
     el.style.width = Math.min(pct, 100) + '%';
-    el.className = 'h-1 rounded-full bar ' + barColorClass(pct);
+    el.className = 'fill bar ' + barColorClass(pct);
   }
 
   // ── Render Stats ─────────────────────────────────────────────────────────
@@ -290,7 +367,7 @@
   function renderDocker(containers) {
     var grid = document.getElementById('dockerGrid');
     if (!containers.length) {
-      grid.innerHTML = '<div class="col-span-full text-center text-gray-600 py-4 text-sm">No containers found</div>';
+      grid.innerHTML = '<div class="card card-pad col-span-full text-center meta">No containers found</div>';
       return;
     }
     grid.innerHTML = containers.map(function(c) {
@@ -308,39 +385,39 @@
       var cpuW    = Math.min(cpuPct, 100).toFixed(1);
       var memW    = Math.min(memPct, 100).toFixed(1);
 
-      return '<div class="bg-gray-900 border border-gray-700 rounded-xl p-4">'
-        + '<div class="text-sm font-bold text-white mb-3 truncate" title="' + name + '">' + name + '</div>'
+      return '<div class="card card-pad">'
+        + '<div class="docker-name mb-3 truncate" title="' + name + '">' + name + '</div>'
         + '<div class="space-y-2.5">'
         + '<div>'
         + '<div class="flex justify-between text-xs mb-1">'
-        + '<span class="text-gray-500">CPU</span>'
-        + '<span class="' + cpuCls + ' font-mono">' + (c['CPU%'] || '-') + '</span>'
+        + '<span class="label">CPU</span>'
+        + '<span class="' + cpuCls + ' font-bold">' + (c['CPU%'] || '-') + '</span>'
         + '</div>'
-        + '<div class="h-1 bg-gray-700 rounded-full overflow-hidden">'
-        + '<div class="h-full ' + cpuBar + ' rounded-full bar" style="width:' + cpuW + '%"></div>'
+        + '<div class="track">'
+        + '<div class="fill ' + cpuBar + ' bar" style="width:' + cpuW + '%"></div>'
         + '</div>'
         + '</div>'
         + '<div>'
         + '<div class="flex justify-between text-xs mb-1">'
-        + '<span class="text-gray-500">MEM</span>'
-        + '<span class="' + memCls + ' font-mono">' + (c['MEM%'] || '-') + '</span>'
+        + '<span class="label">MEM</span>'
+        + '<span class="' + memCls + ' font-bold">' + (c['MEM%'] || '-') + '</span>'
         + '</div>'
-        + '<div class="h-1 bg-gray-700 rounded-full overflow-hidden">'
-        + '<div class="h-full ' + memBar + ' rounded-full bar" style="width:' + memW + '%"></div>'
+        + '<div class="track">'
+        + '<div class="fill ' + memBar + ' bar" style="width:' + memW + '%"></div>'
         + '</div>'
         + '</div>'
         + '<div class="pt-1 space-y-1">'
-        + '<div class="text-xs text-gray-600 truncate" title="' + memStr + '">'
-        + '<span class="text-gray-500">Mem </span>' + memStr
+        + '<div class="meta truncate" title="' + memStr + '">'
+        + '<span class="font-bold">Mem </span>' + memStr
         + '</div>'
-        + '<div class="text-xs text-gray-600 truncate" title="' + netStr + '">'
-        + '<span class="text-gray-500">Net </span>' + netStr
+        + '<div class="meta truncate" title="' + netStr + '">'
+        + '<span class="font-bold">Net </span>' + netStr
         + '</div>'
-        + '<div class="text-xs text-gray-700 truncate" title="' + blkStr + '">'
-        + '<span class="text-gray-600">Blk </span>' + blkStr
+        + '<div class="meta truncate" title="' + blkStr + '">'
+        + '<span class="font-bold">Blk </span>' + blkStr
         + '</div>'
-        + '<div class="text-xs text-gray-600 truncate border-t border-gray-800 pt-1 mt-1" title="' + startStr + '">'
-        + '<span class="text-gray-500">Start </span>' + startStr
+        + '<div class="meta truncate divider pt-1 mt-1" title="' + startStr + '">'
+        + '<span class="font-bold">Start </span>' + startStr
         + '</div>'
         + '</div>'
         + '</div>'
@@ -353,21 +430,21 @@
   function renderLog(history) {
     var body = document.getElementById('logBody');
     if (!history.length) {
-      body.innerHTML = '<tr><td colspan="6" class="text-center text-gray-600 py-4">No data</td></tr>';
+      body.innerHTML = '<tr><td colspan="6" class="text-center meta py-4">No data</td></tr>';
       return;
     }
     body.innerHTML = history.map(function(e, i) {
-      var rowCls = i === 0 ? 'bg-gray-700 bg-opacity-30' : '';
+      var rowCls = i === 0 ? 'latest' : '';
       var cpuCls  = statusTextClass(e.cpu);
       var tempCls = statusTextClass(e.temp, true);
       var memCls  = statusTextClass(e.memPct);
-      return '<tr class="border-t border-gray-700 ' + rowCls + ' hover:bg-gray-700 hover:bg-opacity-20">'
-        + '<td class="py-1.5 pr-4 whitespace-nowrap text-gray-400 font-mono">' + e.date + '</td>'
-        + '<td class="py-1.5 pr-4 text-right ' + cpuCls + ' font-mono">' + e.cpu + '%</td>'
-        + '<td class="py-1.5 pr-4 text-right ' + tempCls + ' font-mono">' + e.temp.toFixed(1) + '°C</td>'
-        + '<td class="py-1.5 pr-4 text-right ' + memCls + ' font-mono">' + e.memPct.toFixed(1) + '%</td>'
-        + '<td class="py-1.5 pr-4 text-right text-gray-400 font-mono">' + e.diskPct + '%</td>'
-        + '<td class="py-1.5 text-right text-gray-400 font-mono">' + e.ssdPct + '%</td>'
+      return '<tr class="row ' + rowCls + '">'
+        + '<td class="py-1.5 pr-4 whitespace-nowrap muted">' + e.date + '</td>'
+        + '<td class="py-1.5 pr-4 text-right ' + cpuCls + '">' + e.cpu + '%</td>'
+        + '<td class="py-1.5 pr-4 text-right ' + tempCls + '">' + e.temp.toFixed(1) + '°C</td>'
+        + '<td class="py-1.5 pr-4 text-right ' + memCls + '">' + e.memPct.toFixed(1) + '%</td>'
+        + '<td class="py-1.5 pr-4 text-right muted">' + e.diskPct + '%</td>'
+        + '<td class="py-1.5 text-right muted">' + e.ssdPct + '%</td>'
         + '</tr>';
     }).join('');
   }
@@ -383,29 +460,34 @@
       tooltip: {
         mode: 'index',
         intersect: false,
-        backgroundColor: 'rgba(17,24,39,0.95)',
-        titleColor: '#9ca3af',
-        bodyColor: '#e5e7eb',
-        borderColor: '#374151',
-        borderWidth: 1,
-        padding: 8
+        backgroundColor: '#1E3932',
+        titleColor: 'rgba(255,255,255,0.70)',
+        bodyColor: '#ffffff',
+        borderWidth: 0,
+        cornerRadius: 12,
+        padding: 10
       }
     },
     scales: {
       x: {
-        grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
-        ticks: { color: '#6b7280', maxTicksLimit: 8, font: { size: 10 }, maxRotation: 0 }
+        grid: { color: 'rgba(0,0,0,0.06)', drawBorder: false },
+        ticks: { color: 'rgba(0,0,0,0.58)', maxTicksLimit: 8, font: { size: 10 }, maxRotation: 0 }
       },
       y: {
         min: 0, max: 100,
-        grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
-        ticks: { color: '#6b7280', font: { size: 10 }, callback: function(v) { return v + '%'; } }
+        grid: { color: 'rgba(0,0,0,0.06)', drawBorder: false },
+        ticks: { color: 'rgba(0,0,0,0.58)', font: { size: 10 }, callback: function(v) { return v + '%'; } }
       }
     },
     interaction: { mode: 'nearest', axis: 'x', intersect: false }
   };
 
   function initCharts(history) {
+    // Chart.js missing (e.g. blocked by the integrity check) -> skip charts, keep the rest working.
+    if (typeof Chart !== 'function') {
+      console.error('Chart.js not loaded - charts skipped');
+      return;
+    }
     var chron = history.slice().reverse();
     var data144 = chron.slice(-144);
     var labels   = data144.map(function(e) { return e.date.slice(5, 16); });
@@ -424,8 +506,8 @@
           datasets: [{
             label: 'CPU %',
             data: cpuData,
-            borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245,158,11,0.07)',
+            borderColor: '#00754A',
+            backgroundColor: 'rgba(0,117,74,0.10)',
             borderWidth: 1.5,
             pointRadius: 1.5,
             pointHoverRadius: 4,
@@ -449,8 +531,8 @@
           datasets: [{
             label: 'MEM %',
             data: memData,
-            borderColor: '#60a5fa',
-            backgroundColor: 'rgba(96,165,250,0.07)',
+            borderColor: '#1E3932',
+            backgroundColor: 'rgba(30,57,50,0.10)',
             borderWidth: 1.5,
             pointRadius: 1.5,
             pointHoverRadius: 4,
@@ -464,19 +546,33 @@
   }
 
   // ── Countdown ─────────────────────────────────────────────────────────────
+  // Counts down to a fixed wall-clock deadline instead of decrementing a counter,
+  // so background-tab timer throttling cannot make it drift.
 
-  function startCountdown() {
-    countdownSec = 600;
-    if (countdownInterval) clearInterval(countdownInterval);
-    countdownInterval = setInterval(function() {
-      countdownSec--;
-      var m = Math.floor(countdownSec / 60);
-      var s = countdownSec % 60;
-      var el = document.getElementById('countdown');
-      if (el) el.textContent = m + '분 ' + (s < 10 ? '0' : '') + s + '초';
-      if (countdownSec <= 0) refresh();
-    }, 1000);
+  function scheduleRefresh(delaySec) {
+    nextRefreshAt = Date.now() + delaySec * 1000;
+    tickCountdown();
   }
+
+  function tickCountdown() {
+    var el = document.getElementById('countdown');
+    if (isRefreshing) {
+      if (el) el.textContent = '갱신 중...';
+      return;
+    }
+    var remain = Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000));
+    var m = Math.floor(remain / 60);
+    var s = remain % 60;
+    if (el) el.textContent = m + '분 ' + (s < 10 ? '0' : '') + s + '초';
+    if (remain <= 0) refresh();
+  }
+
+  setInterval(tickCountdown, 1000);
+
+  // When the tab becomes visible again, refresh right away if a refresh is overdue.
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) tickCountdown();
+  });
 
   // ── Log Toggle ────────────────────────────────────────────────────────────
 
@@ -485,20 +581,36 @@
     var toggle  = document.getElementById('logToggle');
     if (section.style.display === 'none') {
       section.style.display = '';
-      toggle.textContent = '▼';
+      toggle.textContent = '접기';
     } else {
       section.style.display = 'none';
-      toggle.textContent = '▶';
+      toggle.textContent = '펼치기';
     }
   }
 
   // ── Main Refresh ──────────────────────────────────────────────────────────
 
+  function fetchText(url) {
+    return fetch(url).then(function(r) {
+      if (!r.ok) throw new Error(url + ' HTTP ' + r.status);
+      return r.text();
+    });
+  }
+
+  function nowStr() {
+    var d = new Date();
+    var p = function(n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
   function refresh() {
+    if (isRefreshing) return;          // never fire overlapping requests
+    isRefreshing = true;
+    tickCountdown();
     var t = '?t=' + Date.now();
     Promise.all([
-      fetch('data.html' + t).then(function(r) { return r.text(); }),
-      fetch('dockerstats.html' + t).then(function(r) { return r.text(); })
+      fetchText('data.html' + t),
+      fetchText('dockerstats.html' + t)
     ]).then(function(results) {
       var history    = parseDataHtml(results[0]);
       var containers = parseDockerHtml(results[1]);
@@ -508,11 +620,16 @@
         initCharts(history);
       }
       renderDocker(containers);
-      startCountdown();
+      var chk = document.getElementById('lastCheck');
+      if (chk) chk.textContent = nowStr();
+      isRefreshing = false;
+      scheduleRefresh(REFRESH_SEC);
     }).catch(function(err) {
       console.error('Refresh error:', err);
-      var el = document.getElementById('lastUpdate');
-      if (el) el.textContent = 'Error - ' + new Date().toLocaleTimeString();
+      var chk = document.getElementById('lastCheck');
+      if (chk) chk.textContent = '실패 ' + nowStr();
+      isRefreshing = false;
+      scheduleRefresh(RETRY_SEC);      // retry sooner after a failure
     });
   }
 
