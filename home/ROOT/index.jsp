@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1E3932">
+  <meta name="theme-color" content="#12241F">
   <title>Server Dashboard</title>
   <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
   <link rel="stylesheet" href="style/tailwind.css">
@@ -19,6 +19,7 @@
       --green-starbucks: #006241;   /* headings */
       --green-accent:    #00754A;   /* CTA, primary data */
       --green-house:     #1E3932;   /* deep bands */
+      --green-header:    #12241F;   /* header band — darker than house green */
       --green-uplift:    #2b5148;   /* decorative */
       --green-light:     #d4e9e2;   /* pale mint wash */
       --neutral-warm:    #f2f0eb;   /* page canvas */
@@ -35,13 +36,24 @@
       --nav-shadow:  0 1px 3px rgba(0,0,0,0.1), 0 2px 2px rgba(0,0,0,0.06), 0 0 2px rgba(0,0,0,0.07);
     }
 
-    * { font-family: 'Consolas', 'Monaco', 'Courier New', monospace; }
+    /* Inconsolata (SIL OFL 1.1, font/Inconsolata-OFL.txt) — self-hosted so phones match PC.
+       Variable font: one file covers weights 200–900. Latin only; Hangul falls back to the system font. */
+    @font-face {
+      font-family: 'Inconsolata';
+      src: url('font/Inconsolata-Variable.woff2') format('woff2');
+      font-weight: 200 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * { font-family: 'Inconsolata', 'Consolas', 'Monaco', 'Courier New', monospace; }
     body { background: var(--neutral-warm); color: var(--text-black); letter-spacing: -0.01em; }
 
     /* Header band (House Green) */
-    .band-header { background: var(--green-house); color: #fff; box-shadow: var(--nav-shadow); }
+    .band-header { background: var(--green-header); color: #fff; box-shadow: var(--nav-shadow); }
     .band-header h1 { font-size: 24px; line-height: 1.5; font-weight: 600; letter-spacing: -0.16px; }
-    .band-header .sub { color: var(--text-white-soft); font-size: 13px; }
+    .band-header .title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+    .band-header .sub { color: var(--text-white-soft); font-size: 12px; }
     .update-pill {
       border: 1px solid rgba(255,255,255,0.3); border-radius: 50px;
       padding: 7px 16px; font-size: 12px; color: var(--text-white-soft);
@@ -105,9 +117,9 @@
 <!-- Header band -->
 <header class="band-header mb-6">
   <div class="max-w-screen-xl mx-auto px-4 py-5 md:px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-    <div>
+    <div class="title-row">
       <h1>Server Dashboard</h1>
-      <p class="sub">10분 자동 갱신</p>
+      <span class="sub">10분 자동 갱신</span>
     </div>
     <div class="update-pill">
       <span>데이터 측정 <b id="lastUpdate">-</b></span>
@@ -451,6 +463,18 @@
 
   // ── Charts ────────────────────────────────────────────────────────────────
 
+  // Same font stack as the page (see @font-face in <style>).
+  var CHART_FONT = "'Inconsolata', 'Consolas', 'Monaco', 'Courier New', monospace";
+
+  // Charts are drawn on a canvas, which does not re-render when a web font finishes
+  // loading. Redraw once the font is ready so the first paint isn't stuck on a fallback.
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function() {
+      if (cpuChart) cpuChart.update('none');
+      if (memChart) memChart.update('none');
+    });
+  }
+
   var chartBaseOptions = {
     responsive: true,
     maintainAspectRatio: false,
@@ -488,6 +512,7 @@
       console.error('Chart.js not loaded - charts skipped');
       return;
     }
+    Chart.defaults.font.family = CHART_FONT;
     var chron = history.slice().reverse();
     var data144 = chron.slice(-144);
     var labels   = data144.map(function(e) { return e.date.slice(5, 16); });
