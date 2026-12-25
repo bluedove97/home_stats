@@ -1,4 +1,10 @@
-<%@ page language='java' contentType='text/html; charset=UTF-8' pageEncoding='UTF-8' isELIgnored="true" %>
+<%@ page language='java' contentType='text/html; charset=UTF-8' pageEncoding='UTF-8' isELIgnored="true" session="false" %>
+<%@ include file="/WEB-INF/auth.jspf" %>
+<%
+  response.setHeader("Cache-Control", "no-store");
+  boolean canLogin = loginEnabled();      // false when HOME_ID / HOME_PW are not set
+  boolean loggedIn = isLoggedIn(request);
+%>
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -52,14 +58,18 @@
     /* Header band (House Green) */
     .band-header { background: var(--green-header); color: #fff; box-shadow: var(--nav-shadow); }
     .band-header h1 { font-size: 24px; line-height: 1.5; font-weight: 600; letter-spacing: -0.16px; }
-    .band-header .title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-    .band-header .sub { color: var(--text-white-soft); font-size: 12px; }
+    .band-header .title-row { display: flex; align-items: center; gap: 14px; }
     .update-pill {
       border: 1px solid rgba(255,255,255,0.3); border-radius: 50px;
       padding: 7px 16px; font-size: 12px; color: var(--text-white-soft);
       display: flex; flex-wrap: wrap; gap: 4px 16px;
     }
     .update-pill b { color: #fff; font-weight: 600; }
+    /* Phone: title left, button right, both edges lined up with the cards below */
+    @media (max-width: 639px) {
+      .band-header .title-row { width: 100%; justify-content: space-between; }
+      .update-pill { width: 100%; border-radius: 12px; }
+    }
 
     /* Cards */
     .card { background: var(--white); border-radius: 12px; box-shadow: var(--card-shadow); }
@@ -81,6 +91,35 @@
     }
     .btn-outline:hover  { background: var(--green-accent); color: #fff; }
     .btn-outline:active { transform: scale(0.95); }
+
+    /* Login / logout */
+    [hidden] { display: none !important; }
+    .btn-header {
+      background: transparent; color: #fff; border: 1px solid #fff; border-radius: 50px;
+      padding: 6px 16px; font-size: 13px; font-weight: 600; white-space: nowrap; transition: all 0.2s ease;
+    }
+    .btn-header:hover  { background: #fff; color: var(--green-header); }
+    .btn-header:active, .btn-primary:active { transform: scale(0.95); }
+    .btn-primary {
+      background: var(--green-accent); color: #fff; border: 1px solid var(--green-accent);
+      border-radius: 50px; padding: 5px 20px; font-size: 13px; font-weight: 600; transition: all 0.2s ease;
+    }
+    .btn-primary:disabled { opacity: 0.5; }
+    .login-layer {
+      margin: auto; padding: 24px; width: 340px; max-width: calc(100vw - 32px);
+      border: 0; border-radius: 12px; background: var(--white); color: var(--text-black);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    .login-layer::backdrop { background: rgba(0,0,0,0.5); }
+    .login-layer label { display: block; margin-top: 16px; font-size: 13px; color: var(--text-black-soft); }
+    /* 16px keeps iOS Safari from zooming in when the field gets focus */
+    .login-layer input {
+      display: block; width: 100%; margin-top: 4px; padding: 9px 12px; font-size: 16px;
+      border: 1px solid #d6dbde; border-radius: 4px; background: #fff; color: var(--text-black);
+    }
+    .login-layer input:focus { outline: 2px solid var(--green-accent); outline-offset: -1px; }
+    .login-error { min-height: 20px; margin-top: 12px; font-size: 13px; color: var(--red); }
+    .login-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
     /* Status colours */
     .st-ok   { color: var(--green-accent); }
@@ -119,7 +158,10 @@
   <div class="max-w-screen-xl mx-auto px-4 py-5 md:px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
     <div class="title-row">
       <h1>Server Dashboard</h1>
-      <span class="sub">10분 자동 갱신</span>
+<% if (canLogin) { %>
+      <button type="button" id="loginBtn" class="btn-header" onclick="openLogin()"<%= loggedIn ? " hidden" : "" %>>로그인</button>
+      <button type="button" id="logoutBtn" class="btn-header" onclick="logout()"<%= loggedIn ? "" : " hidden" %>>로그아웃</button>
+<% } %>
     </div>
     <div class="update-pill">
       <span>데이터 측정 <b id="lastUpdate">-</b></span>
@@ -128,6 +170,26 @@
     </div>
   </div>
 </header>
+
+<% if (canLogin) { %>
+<!-- Login layer popup -->
+<dialog id="loginLayer" class="login-layer" aria-labelledby="loginTitle">
+  <form id="loginForm" onsubmit="submitLogin(event)">
+    <h2 id="loginTitle" class="section-title">로그인</h2>
+    <label>아이디
+      <input type="text" id="loginId" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    </label>
+    <label>비밀번호
+      <input type="password" id="loginPw" autocomplete="current-password" required>
+    </label>
+    <div id="loginError" class="login-error" role="alert"></div>
+    <div class="login-actions">
+      <button type="button" class="btn-outline" onclick="closeLogin()">취소</button>
+      <button type="submit" id="loginSubmit" class="btn-primary">로그인</button>
+    </div>
+  </form>
+</dialog>
+<% } %>
 
 <div class="max-w-screen-xl mx-auto px-4 pb-4 md:px-6">
 
@@ -208,8 +270,8 @@
     </div>
   </div>
 
-  <!-- System Log -->
-  <div class="card mb-6">
+  <!-- System Log (logged-in users only) -->
+  <div id="logCard" class="card mb-6"<%= loggedIn ? "" : " hidden" %>>
     <div class="flex justify-between items-center px-4 py-3 select-none">
       <h2 class="section-title">System Log</h2>
       <button type="button" id="logToggle" class="btn-outline" onclick="toggleLog()">접기</button>
@@ -256,16 +318,16 @@
         if (!dateM) return null;
         var cpuM    = entry.match(/CPU Usage:\s*([\d.]+)%/);
         var tempM   = entry.match(/CPU Temperature:\s*([\d.]+)/);
-        var memM    = entry.match(/Memory Usage:\s*(\d+)\/(\d+)MB\s*\(([\d.]+)%\)/);
-        var diskM   = entry.match(/Disk Usage:\s*([\d.A-Za-z]+)\/([\d.A-Za-z]+)\s*\((\d+)%\)/);
-        var ssdM    = entry.match(/SSD Usage:\s*([\d.A-Za-z]+)\/([\d.A-Za-z]+)\s*\((\d+)%\)/);
+        var memM    = entry.match(/Memory Usage:\s*([\d*]+)\/([\d*]+)MB\s*\(([\d.]+)%\)/);
+        var diskM   = entry.match(/Disk Usage:\s*([\d.A-Za-z*]+)\/([\d.A-Za-z*]+)\s*\((\d+)%\)/);
+        var ssdM    = entry.match(/SSD Usage:\s*([\d.A-Za-z*]+)\/([\d.A-Za-z*]+)\s*\((\d+)%\)/);
         var upM     = entry.match(/Up-Time:\s*(.+?)<\/div>/);
         return {
           date:      dateM[1],
           cpu:       cpuM   ? parseFloat(cpuM[1])   : 0,
           temp:      tempM  ? parseFloat(tempM[1])  : 0,
-          memUsed:   memM   ? parseInt(memM[1])     : 0,
-          memTotal:  memM   ? parseInt(memM[2])     : 0,
+          memUsed:   memM   ? memM[1]               : '-',
+          memTotal:  memM   ? memM[2]               : '-',
           memPct:    memM   ? parseFloat(memM[3])   : 0,
           diskUsed:  diskM  ? diskM[1]              : '-',
           diskTotal: diskM  ? diskM[2]              : '-',
@@ -613,11 +675,79 @@
     }
   }
 
+  // ── Login / Logout ────────────────────────────────────────────────────────
+  // The server decides what is masked. After login/logout the page is reloaded, so no
+  // unmasked value can stay behind on screen or in memory.
+
+  function postAuth(params) {
+    return fetch('auth.jsp', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'fetch' },
+      body: new URLSearchParams(params)
+    });
+  }
+
+  var isLoggedIn = false;
+
+  function showLoginState(loggedIn) {
+    isLoggedIn = loggedIn;
+    document.getElementById('logCard').hidden = !loggedIn;
+    var inBtn  = document.getElementById('loginBtn');
+    var outBtn = document.getElementById('logoutBtn');
+    if (!inBtn || !outBtn) return;
+    inBtn.hidden  = loggedIn;
+    outBtn.hidden = !loggedIn;
+  }
+
+  function openLogin() {
+    document.getElementById('loginForm').reset();
+    document.getElementById('loginError').textContent = '';
+    document.getElementById('loginLayer').showModal();
+    document.getElementById('loginId').focus();
+  }
+
+  function closeLogin() {
+    document.getElementById('loginLayer').close();
+  }
+
+  function submitLogin(ev) {
+    ev.preventDefault();
+    var btn = document.getElementById('loginSubmit');
+    var err = document.getElementById('loginError');
+    var pw  = document.getElementById('loginPw');
+    btn.disabled = true;
+    err.textContent = '';
+    postAuth({ action: 'login', id: document.getElementById('loginId').value, pw: pw.value })
+      .then(function(r) {
+        if (r.ok) { location.reload(); return; }
+        btn.disabled = false;
+        pw.value = '';
+        pw.focus();
+        err.textContent = r.status === 401 ? '아이디 또는 비밀번호가 맞지 않습니다.'
+          : r.status === 429 ? '여러 번 틀렸습니다. ' + Math.ceil((Number(r.headers.get('Retry-After')) || 60) / 60) + '분 뒤에 다시 시도해 주세요.'
+          : '로그인할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+      })
+      .catch(function() {
+        btn.disabled = false;
+        err.textContent = '서버에 연결할 수 없습니다.';
+      });
+  }
+
+  function logout() {
+    postAuth({ action: 'logout' }).then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      location.reload();
+    }).catch(function() {
+      alert('로그아웃하지 못했습니다. 다시 시도해 주세요.');
+    });
+  }
+
   // ── Main Refresh ──────────────────────────────────────────────────────────
 
   function fetchText(url) {
     return fetch(url).then(function(r) {
       if (!r.ok) throw new Error(url + ' HTTP ' + r.status);
+      showLoginState(r.headers.get('X-Logged-In') === '1');   // session may have expired
       return r.text();
     });
   }
@@ -632,16 +762,15 @@
     if (isRefreshing) return;          // never fire overlapping requests
     isRefreshing = true;
     tickCountdown();
-    var t = '?t=' + Date.now();
     Promise.all([
-      fetchText('data.html' + t),
-      fetchText('dockerstats.html' + t)
+      fetchText('stats.jsp?type=data'),
+      fetchText('stats.jsp?type=docker')
     ]).then(function(results) {
       var history    = parseDataHtml(results[0]);
       var containers = parseDockerHtml(results[1]);
       if (history.length) {
         renderStats(history[0]);
-        renderLog(history);
+        renderLog(isLoggedIn ? history : []);
         initCharts(history);
       }
       renderDocker(containers);

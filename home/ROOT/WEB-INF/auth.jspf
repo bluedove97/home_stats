@@ -1,0 +1,28 @@
+<%@ page pageEncoding="UTF-8" %><%!
+  // Shared login helpers. Credentials come only from the HOME_ID / HOME_PW environment variables.
+
+  static boolean loginEnabled() {
+    return notEmpty(System.getenv("HOME_ID")) && notEmpty(System.getenv("HOME_PW"));
+  }
+
+  static boolean notEmpty(String s) { return s != null && !s.trim().isEmpty(); }
+
+  // Random per server start. Sessions that Tomcat restores after a restart no longer
+  // match it, so changing the password and restarting logs everyone out.
+  static String bootToken(javax.servlet.ServletContext app) {
+    synchronized (app) {
+      String t = (String) app.getAttribute("home.bootToken");
+      if (t == null) {
+        t = java.util.UUID.randomUUID().toString();
+        app.setAttribute("home.bootToken", t);
+      }
+      return t;
+    }
+  }
+
+  static boolean isLoggedIn(javax.servlet.http.HttpServletRequest req) {
+    if (!loginEnabled()) return false;
+    javax.servlet.http.HttpSession s = req.getSession(false);
+    return s != null && bootToken(req.getServletContext()).equals(s.getAttribute("home.auth"));
+  }
+%>

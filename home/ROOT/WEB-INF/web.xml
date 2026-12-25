@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_3_1.xsd"
+         version="3.1">
+
+  <!-- The raw files hold unmasked data. Nobody may open them directly (403);
+       stats.jsp reads them on the server and masks them when needed.
+       "temp" is the short-lived work file written by check_temperature.sh. -->
+  <security-constraint>
+    <web-resource-collection>
+      <web-resource-name>raw-data</web-resource-name>
+      <url-pattern>/data.html</url-pattern>
+      <url-pattern>/dockerstats.html</url-pattern>
+      <url-pattern>/temp</url-pattern>
+    </web-resource-collection>
+    <auth-constraint/>
+  </security-constraint>
+
+  <session-config>
+    <session-timeout>30</session-timeout>
+    <cookie-config>
+      <http-only>true</http-only>
+    </cookie-config>
+    <tracking-mode>COOKIE</tracking-mode>
+  </session-config>
+</web-app>

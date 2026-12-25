@@ -4,3 +4,7 @@ token.json
 .tmp/
 .claude/
 design.md
+
+# 서버가 만드는 실제 데이터 (민감정보)
+home/ROOT/data.html
+home/ROOT/dockerstats.html
